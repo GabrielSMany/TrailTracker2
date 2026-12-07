@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- góry -->
+    <path android:fillColor="#FFFFFF" android:pathData="M28,72 L46,42 L56,57 L63,47 L80,72 Z" />
+    <!-- śnieg -->
+    <path android:fillColor="#2F6B55" android:pathData="M46,42 L51,50 L48,48 L45,51 L42,48.5 Z" />
+    <!-- flaga kamienia milowego -->
+    <path android:fillColor="#EC7A3B" android:pathData="M63,36 L63,47 L64.6,47 L64.6,41.5 L71,39 L64.6,36.3 Z" />
+</vector>

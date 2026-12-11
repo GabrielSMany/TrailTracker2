@@ -1,80 +1,95 @@
-# TrailTracker
+# TrailTracker 
 
-Aplikacja na Androida dla miłośników górskich szlaków (Góry Stołowe i Masyw Śnieżnika).
-Prowadzi przez **kamienie milowe** na trasie, liczy dystans i przewyższenie, odblokowuje punkty po dotarciu na miejsce (GPS ≤ 50 m) i pozwala zbierać wspomnienia: zdjęcia, filmy i nagrania audio przypięte do miejsc na szlaku.
+Prototyp aplikacji na Androida dla miłośników górskich szlaków.
+Pełny interfejs (9 ekranów), architektura MVVM i kompletna baza Room. 
 
-Projekt na przedmiot *Aplikacje mobilne* – Jetpack Compose, MVVM, Room.
+trailtracker – plan VM
 
-![Mockup](docs/TrailTracker_MockUp.png)
+Każdy ekran ma swój ViewModel, który:
+  1. pobierze potrzebne dane z bazy (przez repozytoria),
+  2. przygotuje z nich jeden gotowy "stan ekranu" – wszystko, co ekran ma pokazać,
+  3. obsłuży akcje użytkownika (kliknięcia) i zapisze zmiany w bazie.
+ViewModel przeżywa obrót telefonu, więc dane na ekranie nie znikają.
 
-## Ekrany (9)
 
-| # | Ekran | Co robi |
-|---|-------|---------|
-| 1 | **Odkrywaj** | szlak tygodnia, filtry *Blisko (≤ 30 km) / Łatwe / Widoki / Wodospady*, lista szlaków, nazwa miejscowości z GPS |
-| 2 | **Mapa** | mapa OpenStreetMap (satelita / turystyczna), trasa, ponumerowane kamienie, Twoja pozycja, następny kamień |
-| 3 | **Kamienie milowe** | oś czasu kamieni: zdobyte / następny / pozostałe, statystyki szlaku |
-| 4 | **Aktywna wędrówka** | animowany pierścień postępu, czas, przewyższenie, tempo, szybkie akcje Zdjęcie / Wideo / Audio / Pauza |
-| 5 | **Szczegóły kamienia** | zdjęcie miejsca, współrzędne, nagranie przewodnika, dodawanie wspomnień, odznaki, udostępnianie |
-| 6 | **Aparat** | CameraX: zdjęcie, wideo, panorama, flesz, przełączanie aparatu, geotag na podglądzie |
-| 7 | **Dziennik audio** | dyktafon z pauzą i flagami „ważny moment”, filtry, odtwarzanie i usuwanie nagrań |
-| 8 | **Wspomnienia** | galeria + odtwarzacz wideo/audio (Media3 ExoPlayer), przewijanie ±10 s, zmiana tytułu, usuwanie |
-| 9 | **Profil** | poziom i punkty, statystyki, odznaki, liczba multimediów i zajęte miejsce, ustawienia, motyw jasny/ciemny |
+Tabele z modelu danych
+  trails      – szlaki
+  milestones  – kamienie milowe na szlakach
+  hikes       – wędrówki (aktywna i zakończone)
+  memories    – wspomnienia: zdjęcia, filmy, nagrania
+  badges      – odznaki
+  settings    – ustawienia użytkownika
 
-## Jak wymagania są spełnione
 
-| Wymaganie | Realizacja |
-|-----------|-----------|
-| ≥ 6 / 8 ekranów | 9 ekranów (tabela wyżej) |
-| Android | `minSdk 26`, `targetSdk 37` |
-| MVVM | każdy ekran ma swój `ViewModel` (`ui/*/…ViewModel.kt`) z `StateFlow`; dane przez repozytoria (`data/repository`) |
-| Jetpack Compose | cały interfejs w Compose + Material 3 |
-| Room | 6 tabel: `trails`, `milestones`, `hikes`, `memories`, `badges`, `settings` (`data/db`), DAO zwracają `Flow`; dane startowe w `DatabaseSeeder` (72 wiersze) |
-| Kilkanaście obrazów | 22 obrazy w `res/drawable-nodpi` (szlaki, kamienie, zdjęcia we wspomnieniach) |
-| Wideo (odtwarzanie) | `res/raw/video_szczeliniec.mp4` odtwarzany w *Wspomnieniach* (ExoPlayer) + własne nagrania z aparatu |
-| Audio (odtwarzanie) | 7 plików `res/raw/*.m4a` – nagrania przewodnika (ekran kamienia) i dziennik audio |
-| Animacje | pierścień postępu (`animateFloatAsState`), pulsujący przycisk nagrywania, wysuwany baner „kamień zdobyty / nowa odznaka”, animacje listy, przejścia między ekranami, migawka aparatu |
-| Zdjęcie / wideo do zbioru | ekran *Aparat* (CameraX) zapisuje plik w pamięci aplikacji i wpis w tabeli `memories` |
-| Geolokacja | FusedLocationProvider, filtr „Blisko”, mapa z pozycją, odblokowywanie kamieni w promieniu 50 m, geotag zdjęć/filmów/nagrań, Geocoder |
+PLAN – JEDEN VIEWMODEL NA EKRAN
 
-## Architektura
+1. DiscoverViewModel – ekran "Odkrywaj"
+   Dane:    trails (+ liczba kamieni każdego szlaku)
+   Stan:    szlak tygodnia, lista szlaków, zaznaczone filtry
+   Akcje:   włącz/wyłącz filtr (Łatwe, Widoki, Wodospady)
+            wybierz szlak -> zapis w settings
 
-```
-pl.trailtracker
-├── TrailTrackerApp / AppContainer   – ręczne DI (baza, repozytoria, GPS, silnik wędrówki)
-├── data
-│   ├── db           – encje Room, DAO, konwertery enumów, DatabaseSeeder
-│   ├── repository   – TrailRepository, HikeRepository, MemoryRepository, BadgeRepository, SettingsRepository
-│   ├── location     – LocationRepository (GPS / symulacja), HikeTracker (postęp co 1 s, kamienie, odznaki)
-│   └── media        – MediaStorage (pliki), AudioRecorder (MediaRecorder)
-├── ui
-│   ├── discover, map, milestones, hike, milestone, camera, audio, memories, profile – ekran + ViewModel
-│   ├── components   – wspólne komponenty, odtwarzacz Media3
-│   ├── navigation   – NavHost + dolny pasek z przyciskiem „+”
-│   └── theme        – kolory i typografia z mockupu
-└── util             – geometria (haversine), formatowanie
-```
+2. TrailMapViewModel – ekran "Mapa"
+   Dane:    wybrany szlak (settings), jego milestones, aktywna wędrówka (hikes)
+   Stan:    szlak, kamienie, następny kamień, ile kamieni zdobyto
+   Akcje:   rozpocznij wędrówkę
+   Uwaga:   na razie bez mapy i GPS – w miejscu mapy plansza
 
-Model danych opisuje dokument [docs/Kamienie Milowe – projekt modelu danych.pdf](docs/).
+3. MilestonesViewModel – ekran "Kamienie milowe"
+   Dane:    jeden szlak i jego milestones, aktywna wędrówka
+   Stan:    lista kamieni: zdobyte / następny / pozostałe, statystyki szlaku
+   Akcje:   rozpocznij wędrówkę
+   Wejście: id szlaku przekazane z poprzedniego ekranu
 
-## Tryb demo (symulacja GPS)
+4. ActiveHikeViewModel – ekran "Aktywna wędrówka"
+   Dane:    aktywna wędrówka (hikes), jej szlak, jego milestones
+   Stan:    procent postępu, przewyższenie, liczba zdobytych kamieni, następny kamień
+   Akcje:   start, pauza / wznów, zakończ wędrówkę
 
-Domyślnie włączony (*Profil → Tryb demo*), żeby wędrówkę dało się pokazać bez wychodzenia w góry: po rozpoczęciu szlaku pozycja przesuwa się po trasie z przyspieszeniem ×10 / ×60 / ×300, kamienie odblokowują się po kolei, a odznaki przyznają się same. Po wyłączeniu trybu demo aplikacja korzysta z prawdziwego GPS (na emulatorze: *Extended controls → Location*).
+5. MilestoneDetailViewModel – ekran "Szczegóły kamienia"
+   Dane:    jeden kamień (milestones), wspomnienia z tego miejsca (memories),
+            odznaki (badges), aktywna wędrówka
+   Stan:    dane kamienia, wspomnienia, odznaki, czy można go oznaczyć jako zdobyty
+   Akcje:   oznacz kamień jako zdobyty, odtwórz przewodnika audio
+   Wejście: id kamienia
 
-## Uruchomienie
+6. CameraViewModel – ekran "Aparat"
+   Dane:    settings (jakość wideo), przypięty kamień, aktywna wędrówka,
+            ostatnie zdjęcie/film (memories)
+   Stan:    nazwa miejsca, miniatura ostatniego wspomnienia
+   Akcje:   zrób zdjęcie / nagraj film -> zapisz plik i wiersz w memories
+   Wejście: tryb (zdjęcie/wideo) i opcjonalnie id kamienia
 
-1. Otwórz folder w **Android Studio** (wersja z obsługą AGP 9.5) i poczekaj na synchronizację Gradle.
-2. Uruchom na telefonie lub emulatorze (API 26+). Mapa potrzebuje internetu (kafelki OpenStreetMap / Esri) – **nie wymaga klucza API**.
-3. Przy pierwszym starcie zezwól na lokalizację; aparat i mikrofon aplikacja poprosi przy pierwszym użyciu.
+7. AudioJournalViewModel – ekran "Dziennik audio"
+   Dane:    nagrania (memories typu AUDIO), przypięty kamień, aktywna wędrówka
+   Stan:    stan dyktafonu (czeka / nagrywa / pauza), czas nagrania, flagi,
+            lista nagrań, wybrany filtr
+   Akcje:   start, pauza, flaga "ważny moment", stop -> zapis w memories,
+            usuń nagranie, zmień filtr
 
-Z wiersza poleceń:
+8. MemoriesViewModel – ekran "Wspomnienia"
+   Dane:    wszystkie memories
+   Stan:    siatka wspomnień, wybrane wspomnienie, filtr (wszystkie/wideo/zdjęcia/audio)
+   Akcje:   wybierz, zmień tytuł, usuń, zmień filtr
 
-```bash
-./gradlew assembleDebug
-```
+9. ProfileViewModel – ekran "Profil"
+   Dane:    settings, hikes, milestones, memories, badges
+   Stan:    imię, poziom i punkty, kilometry, szczyty, kamienie,
+            liczba zdjęć/filmów/nagrań, odznaki, zajęte miejsce
+   Akcje:   zmień imię, zmień motyw, przełącz wideo HD, resetuj postępy
 
-## Multimedia
 
-Obrazy, film i dźwięki tła zostały wygenerowane na potrzeby projektu (ilustracje i animacja proceduralne, lektor – syntezator mowy macOS), więc nie ma problemu z licencjami. Można je podmienić na prawdziwe zdjęcia z gór – wystarczy zachować nazwy plików w `res/drawable-nodpi` i `res/raw`.
+Zasady 
+  - Ekran nie zna bazy – zna tylko swój ViewModel.
+  - ViewModel nie zna wyglądu ekranu – tylko przygotowuje dane.
+  - Do bazy ViewModel sięga przez repozytoria, nigdy bezpośrednio.
+  - Każdy ViewModel dostaje tylko te repozytoria, których potrzebuje.
+  - Dane z bazy płyną jako strumień: zmiana w tabeli sama odświeża ekran.
 
-Mapy: © OpenStreetMap contributors, OpenTopoMap (CC-BY-SA), zdjęcia satelitarne © Esri.
+Kolejnosc 
+  1. Repozytoria nad tabelami (Trail, Hike, Memory, Settings, Badge).
+  2. ViewModele najprostszych ekranów: Odkrywaj, Wspomnienia, Profil.
+  3. Wędrówka: Mapa, Kamienie, Aktywna wędrówka, Szczegóły kamienia.
+  4. Multimedia: Aparat i Dziennik audio.
+  5. Później: GPS i mapa – nowe dane dla ViewModeli Mapy, Wędrówki i Aparatu.
+
